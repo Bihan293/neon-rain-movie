@@ -91,7 +91,11 @@ HOST=0.0.0.0 npm run preview
 
 ---
 
-## 2. Загрузка проекта на GitHub с телефона (Termux)
+## 2. Репозиторий на GitHub и обновление кода с телефона (Termux)
+
+Проект уже опубликован: **[github.com/Bihan293/neon-rain-movie](https://github.com/Bihan293/neon-rain-movie)** (ветка `main`).
+
+Если нужно обновить код или запушить изменения с телефона:
 
 1. Установите git (и, при желании, GitHub CLI):
 
@@ -99,35 +103,46 @@ HOST=0.0.0.0 npm run preview
    pkg update && pkg install -y git
    ```
 
-2. Создайте на github.com **пустой** репозиторий `REPO` (без README, `.gitignore` и лицензии).
-
-3. В Termux перейдите в папку проекта и отправьте файлы:
+2. В Termux перейдите в папку проекта:
 
    ```bash
    termux-setup-storage   # один раз, если проект лежит в /sdcard/Download
    cd /sdcard/Download/neon-rain-movie   # или ~/neon-rain-movie
+   ```
 
+3. Если репозиторий ещё не связан с GitHub (папка `.git` отсутствует или нет `origin`):
+
+   ```bash
    git init -b main
    git config user.name "Ваше Имя"
    git config user.email "you@example.com"
    git add .
    git commit -m "NEON RAIN: initial commit"
-   git remote add origin https://github.com/OWNER/REPO.git
+   git remote add origin https://github.com/Bihan293/neon-rain-movie.git
    git push -u origin main
    ```
 
-   Вместо `OWNER/REPO` подставьте свой логин и имя репозитория. При запросе пароля введите **Personal Access Token** (классический токен со scope `repo` и `workflow`; либо fine-grained токен с правами Contents: Read and write и Workflows: Read and write). Обычный пароль GitHub для HTTPS не подходит.
+   Если локальная копия уже клонирована из GitHub:
+
+   ```bash
+   git clone https://github.com/Bihan293/neon-rain-movie.git
+   cd neon-rain-movie
+   # ... изменения ...
+   git add .
+   git commit -m "Update scene"
+   git push
+   ```
+
+   При запросе пароля введите **Personal Access Token** (классический токен со scope `repo` и `workflow`; либо fine-grained токен с правами Contents: Read and write и Workflows: Read and write). Обычный пароль GitHub для HTTPS не подходит.
 
    Альтернатива через GitHub CLI:
 
    ```bash
    pkg install -y gh
    gh auth login
-   cd ~/neon-rain-movie
-   gh repo create REPO --public --source=. --remote=origin --push
    ```
 
-4. Если не хотите использовать Termux, создайте файлы вручную в веб-версии GitHub. Файл `.github/workflows/render.yml` создаётся через **Add file → Create new file**, в поле имени введите путь целиком: `.github/workflows/render.yml`.
+4. Если не хотите использовать Termux, редактируйте файлы в веб-версии GitHub. Файл `.github/workflows/render.yml` создаётся через **Add file → Create new file**, в поле имени введите путь целиком: `.github/workflows/render.yml`.
 
 ---
 
@@ -161,10 +176,10 @@ HOST=0.0.0.0 npm run preview
 
 ```text
 # всегда последний релиз
-https://github.com/OWNER/REPO/releases/latest/download/movie.mp4
+https://github.com/Bihan293/neon-rain-movie/releases/latest/download/movie.mp4
 
 # конкретный релиз
-https://github.com/OWNER/REPO/releases/download/render-YYYYMMDD-HHMM/movie.mp4
+https://github.com/Bihan293/neon-rain-movie/releases/download/render-YYYYMMDD-HHMM/movie.mp4
 ```
 
 Если создание Release падает с ошибкой доступа, включите в репозитории **Settings → Actions → General → Workflow permissions → Read and write permissions** (в workflow уже указано `permissions: contents: write`).
@@ -182,10 +197,10 @@ termux-setup-storage
 После каждого рендера скачивайте последний релиз в `/sdcard/Download/`:
 
 ```bash
-curl -L --fail -o /sdcard/Download/movie.mp4 https://github.com/OWNER/REPO/releases/latest/download/movie.mp4
+curl -L --fail -o /sdcard/Download/movie.mp4 https://github.com/Bihan293/neon-rain-movie/releases/latest/download/movie.mp4
 ```
 
-Замените `OWNER/REPO` на свой репозиторий. После скачивания файл можно открыть в галерее или файловом менеджере (либо командой `termux-open /sdcard/Download/movie.mp4`). Без Termux просто откройте ссылку на релиз в браузере телефона или в приложении GitHub → Releases.
+Ссылка уже указывает на репозиторий `Bihan293/neon-rain-movie` (если вы сделали форк — замените `Bihan293/neon-rain-movie` на свой). После скачивания файл можно открыть в галерее или файловом менеджере (либо командой `termux-open /sdcard/Download/movie.mp4`). Без Termux просто откройте ссылку на релиз в браузере телефона или в приложении GitHub → Releases.
 
 ---
 
