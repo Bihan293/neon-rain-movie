@@ -1,0 +1,197 @@
+name: Render 3D mini movie
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: 'Длительность в секундах (1–120)'
+        required: true
+        default: '15'
+        type: string
+      fps:
+        description: 'Кадров в секунду (1–60)'
+        required: true
+        default: '30'
+        type: string
+      width:
+        description: 'Ширина кадра, чётная (240–2160)'
+        required: true
+        default: '1080'
+        type: string
+      height:
+        description: 'Высота кадра, чётная (480–3840)'
+        required: true
+        default: '1920'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: neon-rain-render-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    env:
+      WIDTH: ${{ inputs.width }}
+      HEIGHT: ${{ inputs.height }}
+      FPS: ${{ inputs.fps }}
+      DURATION: ${{ inputs.duration }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Install Chromium with Linux dependencies
+        run: npx playwright install chromium --with-deps
+
+      - name: Render movie
+        run: node scripts/render.mjs
+
+      - name: Probe output
+        run: |
+          ffprobe -v error \
+            -select_streams v:0 \
+            -show_entries stream=codec_name,width,height,r_frame_rate,pix_fmt \
+            -show_entries format=duration,size \
+            -of default=noprint_wrappers=1 \
+            output/movie.mp4
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: neon-rain-${{ github.run_number }}
+          path: output/movie.mp4
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Create GitHub Release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="render-$(date -u +%Y%m%d-%H%M)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            TAG="${TAG}-${GITHUB_RUN_NUMBER}"
+          fi
+
+          FRAMES="$(node -e "console.log(Math.round(Number(process.env.FPS) * Number(process.env.DURATION)))")"
+
+          NOTES="$(cat <<EOF
+          Автоматический рендер процедурного Three.js мини-фильма.
+
+          - Разрешение: ${WIDTH}x${HEIGHT}
+          - FPS: ${FPS}
+          - Длительность: ${DURATION} s
+          - Кадров: ${FRAMES}
+          - Commit: ${GITHUB_SHA}
+
+          Скачать: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/movie.mp4
+          EOF
+          )"
+
+          gh release create "$TAG" output/movie.mp4 \
+            --target "$GITHUB_SHA" \
+            --title "NEON RAIN — ${TAG}" \
+            --notes "$NOTES" \
+            --latest
+
+          DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/movie.mp4"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "download_url=$DOWNLOAD_URL" >> "$GITHUB_OUTPUT"
+
+          echo "### 🎬 NEON RAIN — готово" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Параметр | Значение |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Разрешение | ${WIDTH}×${HEIGHT} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| FPS | ${FPS} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Длительность | ${DURATION} s |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Release | [\`${TAG}\`](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}) |" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**[⬇️ Скачать movie.mp4 в один тап](${DOWNLOAD_URL})**" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Artifacts: [run ${GITHUB_RUN_ID}](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})" >> "$GITHUB_STEP_SUMMARY"
+
+          echo "Direct download: ${DOWNLOAD_URL}"
+
+      - name: Check Telegram secrets
+        id: telegram
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: |
+          if [ -n "${TG_BOT_TOKEN:-}" ] && [ -n "${TG_CHAT_ID:-}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Telegram delivery enabled."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Telegram secrets are not configured — skipping delivery."
+          fi
+
+      - name: Deliver to Telegram (optional)
+        if: steps.telegram.outputs.enabled == 'true'
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          MOVIE_WIDTH: ${{ inputs.width }}
+          MOVIE_HEIGHT: ${{ inputs.height }}
+          MOVIE_FPS: ${{ inputs.fps }}
+          MOVIE_DURATION: ${{ inputs.duration }}
+        run: |
+          set -euo pipefail
+          DURATION_INT="$(printf '%.0f' "$MOVIE_DURATION")"
+          CAPTION="🎬 NEON RAIN — ${MOVIE_WIDTH}×${MOVIE_HEIGHT}, ${DURATION_INT}s @ ${MOVIE_FPS} fps"
+
+          send_request() {
+            local method="$1"
+            shift
+            local response
+            if ! response=$(curl -sS --fail-with-body --retry 3 --retry-delay 2 \
+              "$@" \
+              "https://api.telegram.org/bot${TG_BOT_TOKEN}/${method}"); then
+              echo "Telegram ${method} failed: ${response}"
+              return 1
+            fi
+            if ! echo "${response}" | grep -q '"ok":true'; then
+              echo "Telegram ${method} returned an error: ${response}"
+              return 1
+            fi
+          }
+
+          send_request sendVideo \
+            -F "chat_id=${TG_CHAT_ID}" \
+            -F "caption=${CAPTION}" \
+            -F "supports_streaming=true" \
+            -F "width=${MOVIE_WIDTH}" \
+            -F "height=${MOVIE_HEIGHT}" \
+            -F "duration=${DURATION_INT}" \
+            -F "video=@output/movie.mp4;type=video/mp4"
+
+          send_request sendDocument \
+            -F "chat_id=${TG_CHAT_ID}" \
+            -F "caption=${CAPTION}" \
+            -F "document=@output/movie.mp4;type=video/mp4"
+
+          echo "✅ Telegram: video and document sent."
+          echo "✅ Telegram: видео отправлено в чат ${TG_CHAT_ID}." >> "$GITHUB_STEP_SUMMARY"
