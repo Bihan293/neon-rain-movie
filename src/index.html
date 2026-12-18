@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#03040a" />
+  <title>NEON RAIN — 3D mini movie</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #03040a;
+      --cyan: #5fe9ff;
+      --pink: #ff4fc8;
+      --text: #d9e7ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(120% 80% at 50% 0%, #10162e 0%, #05060d 48%, #020309 100%);
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--text);
+    }
+
+    #movie-canvas {
+      display: block;
+      width: auto;
+      height: auto;
+      background: #000;
+      box-shadow:
+        0 0 0 1px rgba(95, 233, 255, 0.12),
+        0 24px 80px rgba(0, 0, 0, 0.75);
+      outline: none;
+      touch-action: none;
+    }
+
+    body.render #movie-canvas {
+      width: 100vw;
+      height: 100vh;
+      box-shadow: none;
+    }
+
+    #hint {
+      position: fixed;
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 5;
+      max-width: calc(100vw - 24px);
+      padding: 8px 12px;
+      border: 1px solid rgba(95, 233, 255, 0.28);
+      border-radius: 999px;
+      background: rgba(4, 7, 18, 0.72);
+      backdrop-filter: blur(8px);
+      color: #b9d8ff;
+      font-size: 11px;
+      line-height: 1.35;
+      letter-spacing: 0.06em;
+      text-align: center;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    body.render #hint {
+      display: none;
+    }
+
+    #error {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(2, 3, 9, 0.94);
+      color: #ff9bb8;
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow: auto;
+    }
+
+    #error[hidden] {
+      display: none;
+    }
+
+    #error strong {
+      display: block;
+      margin-bottom: 12px;
+      color: #fff;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    noscript {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #03040a;
+      color: #fff;
+      text-align: center;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../node_modules/three/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="movie-canvas" aria-label="Процедурный 3D мини-фильм NEON RAIN"></canvas>
+
+  <div id="hint">PREVIEW · загрузка сцены…</div>
+
+  <div id="error" hidden></div>
+
+  <noscript>Для предпросмотра и рендера нужен JavaScript и WebGL.</noscript>
+
+  <script type="module" src="./scene.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "neon-rain-3d-movie",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Procedural 15-second vertical 3D mini film rendered frame-by-frame with Three.js, Playwright and FFmpeg on a CPU-only GitHub Actions runner.",
+  "scripts": {
+    "preview": "node scripts/serve.mjs",
+    "render": "node scripts/render.mjs",
+    "render:quick": "WIDTH=540 HEIGHT=960 FPS=15 DURATION=3 node scripts/render.mjs",
+    "check": "node --check src/scene.js && node --check scripts/render.mjs && node --check scripts/serve.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
